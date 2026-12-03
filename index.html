@@ -252,6 +252,19 @@
         </div>
       </div>
 
+      <div class="row">
+        <div>
+          <label for="bgVideoInput">Background Video (optional, MP4/WebM)</label>
+          <input id="bgVideoInput" type="file" accept="video/*" />
+        </div>
+        <div style="display: flex; align-items: flex-end; gap: 8px;">
+          <label style="display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; background: #101219; border: 1px solid var(--border); border-radius: 10px; width: 100%; cursor: pointer; color: var(--text);">
+            <input id="voiceToggle" type="checkbox" checked />
+            <span>🔊 Read Story Aloud (Voiceover)</span>
+          </label>
+        </div>
+      </div>
+
       <label>Scenes (text + seconds)</label>
       <div id="scenesList" class="scenes-list"></div>
 
@@ -294,6 +307,36 @@
     const canvas = document.getElementById('shortCanvas');
     const ctx = canvas.getContext('2d');
     const statusText = document.getElementById('statusText');
+    const bgVideoInput = document.getElementById('bgVideoInput');
+    const voiceToggle = document.getElementById('voiceToggle');
+
+    const bgVideo = document.createElement('video');
+    bgVideo.muted = true;
+    bgVideo.loop = true;
+    bgVideo.playsInline = true;
+    let hasBgVideo = false;
+    let lastSpokenScene = -1;
+
+    bgVideoInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      bgVideo.src = URL.createObjectURL(file);
+      bgVideo.onloadeddata = () => {
+        hasBgVideo = true;
+        bgVideo.play().catch(() => {});
+        drawFrame(0, 0.5);
+        statusText.textContent = `Loaded video: ${file.name}`;
+      };
+    });
+
+    function speakScene(text) {
+      if (!voiceToggle.checked || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1.05;
+      utter.pitch = 1.0;
+      window.speechSynthesis.speak(utter);
+    }
 
     let animId = null;
 
@@ -361,23 +404,34 @@
       const h = canvas.height;
       const colors = themes[themeSelect.value] || themes.neon;
 
-      // Animated gradient background
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, colors[0]);
-      grad.addColorStop(0.5, colors[1]);
-      grad.addColorStop(1, colors[2]);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
+      // Animated gradient background or uploaded video
+      if (hasBgVideo && bgVideo.readyState >= 2) {
+        const vw = bgVideo.videoWidth || w;
+        const vh = bgVideo.videoHeight || h;
+        const scale = Math.max(w / vw, h / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        ctx.drawImage(bgVideo, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        ctx.fillRect(0, 0, w, h);
+      } else {
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, colors[0]);
+        grad.addColorStop(0.5, colors[1]);
+        grad.addColorStop(1, colors[2]);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
 
-      // Subtle floating glow circle
-      ctx.save();
-      ctx.globalAlpha = 0.16;
-      ctx.fillStyle = '#ffffff';
-      const glowY = 480 + Math.sin(progress * Math.PI) * 90;
-      ctx.beginPath();
-      ctx.arc(w / 2, glowY, 340, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+        // Subtle floating glow circle
+        ctx.save();
+        ctx.globalAlpha = 0.16;
+        ctx.fillStyle = '#ffffff';
+        const glowY = 480 + Math.sin(progress * Math.PI) * 90;
+        ctx.beginPath();
+        ctx.arc(w / 2, glowY, 340, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Top progress bar
       ctx.fillStyle = 'rgba(255,255,255,0.22)';
@@ -393,23 +447,30 @@
       ctx.textAlign = 'left';
       ctx.fillText(`SCENE ${sceneIndex + 1}/${scenes.length}`, 82, 155);
 
-      // Main caption with fade-in
-      const alpha = Math.min(1, progress * 4);
-      const slideOffset = (1 - alpha) * 40;
+      // Main caption with bigger pop-in animation
+      const alpha = Math.min(1, progress * 5);
+      const popScale = 0.88 + 0.12 * Math.min(1, progress * 6);
+      const slideOffset = (1 - alpha) * 45;
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = '800 76px system-ui, sans-serif';
+      ctx.translate(w / 2, h / 2 + slideOffset);
+      ctx.scale(popScale, popScale);
+      ctx.font = '900 88px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = 'rgba(0,0,0,0.65)';
-      ctx.shadowBlur = 24;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.lineWidth = 14;
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(0,0,0,0.75)';
+      ctx.shadowBlur = 28;
 
-      const lines = wrapText(scenes[sceneIndex]?.text || '', w - 180);
-      const lineHeight = 96;
-      const startY = h / 2 - ((lines.length - 1) * lineHeight) / 2 + slideOffset;
+      const lines = wrapText(scenes[sceneIndex]?.text || '', w - 160);
+      const lineHeight = 110;
+      const startY = -((lines.length - 1) * lineHeight) / 2;
       lines.forEach((line, i) => {
-        ctx.fillText(line, w / 2, startY + i * lineHeight);
+        ctx.strokeText(line, 0, startY + i * lineHeight);
+        ctx.fillText(line, 0, startY + i * lineHeight);
       });
       ctx.restore();
 
@@ -425,6 +486,12 @@
 
     function playShort(onComplete) {
       if (animId) cancelAnimationFrame(animId);
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      lastSpokenScene = -1;
+      if (hasBgVideo) {
+        bgVideo.currentTime = 0;
+        bgVideo.play().catch(() => {});
+      }
       const totalSeconds = scenes.reduce((sum, s) => sum + s.duration, 0);
       const start = performance.now();
 
@@ -445,6 +512,11 @@
             break;
           }
           acc += scenes[i].duration;
+        }
+
+        if (idx !== lastSpokenScene) {
+          lastSpokenScene = idx;
+          speakScene(scenes[idx].text);
         }
 
         const sceneProgress = (elapsed - acc) / scenes[idx].duration;
@@ -483,6 +555,36 @@
           { text: 'Anyone who walked in came out with a glowing golden crown.', duration: 3 },
           { text: 'Wait until you see what was actually inside that portal.', duration: 3 },
           { text: 'Like and subscribe for Part 2!', duration: 3 }
+        ],
+        [
+          { text: 'In Bloxy Town, the bank vault opened all by itself at midnight...', duration: 3 },
+          { text: 'Security cameras caught a shadow wearing a bright pink cape.', duration: 3 },
+          { text: 'The mayor offered 500,000 gems to whoever caught the thief.', duration: 3 },
+          { text: 'Plot twist: the thief was the mayor’s own pet dog!', duration: 3 }
+        ],
+        [
+          { text: 'In Bloxy Town, nobody is allowed to jump on the giant trampoline...', duration: 3 },
+          { text: 'Because legend says it launches you straight onto the moon.', duration: 3 },
+          { text: 'One player tried it anyway—and landed on a floating castle!', duration: 3 },
+          { text: 'Would you jump? Comment YES or NO!', duration: 3 }
+        ],
+        [
+          { text: 'In Bloxy Town, every noob got kicked from the VIP server...', duration: 3 },
+          { text: 'Until one player secretly bought the entire server for 10 Robux.', duration: 3 },
+          { text: 'He turned the VIP club into a free ice cream party for everyone.', duration: 3 },
+          { text: 'Never underestimate the quiet player!', duration: 3 }
+        ],
+        [
+          { text: 'In Bloxy Town, a mysterious red button appeared in the town square...', duration: 3 },
+          { text: 'The sign said: DO NOT PRESS—or the whole map flips upside down.', duration: 3 },
+          { text: 'Of course, someone pressed it in less than three seconds.', duration: 3 },
+          { text: 'Now everyone has to walk on the ceiling!', duration: 3 }
+        ],
+        [
+          { text: 'In Bloxy Town, the school bus driver took a wrong turn into the woods...', duration: 3 },
+          { text: 'They found an abandoned theme park with all the rides still running.', duration: 3 },
+          { text: 'At the top of the Ferris wheel sat a treasure chest.', duration: 3 },
+          { text: 'Subscribe before the next bus leaves!', duration: 3 }
         ]
       ],
       fact: [
