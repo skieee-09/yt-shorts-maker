@@ -220,7 +220,22 @@
 
   <main>
     <section class="card">
-      <h2>1. Script &amp; Style</h2>
+      <h2>1. Auto-Make a Story</h2>
+      <div class="row">
+        <div>
+          <label for="storyStyle">Story Style</label>
+          <select id="storyStyle">
+            <option value="town">"In this town..." Mystery</option>
+            <option value="bloxy">"Bloxy Town" Drama</option>
+            <option value="fact">Crazy True-Style Fact</option>
+          </select>
+        </div>
+        <div style="display: flex; align-items: flex-end;">
+          <button id="generateBtn" class="btn btn-primary" style="width: 100%;">✨ Make Story &amp; Scenes</button>
+        </div>
+      </div>
+
+      <h2>2. Script &amp; Style</h2>
       <div class="row">
         <div>
           <label for="themeSelect">Background Theme</label>
@@ -248,7 +263,7 @@
     </section>
 
     <section class="card preview-wrap">
-      <h2>2. Phone Preview (9:16)</h2>
+      <h2>3. Phone Preview (9:16)</h2>
       <div class="phone-frame">
         <canvas id="shortCanvas" width="1080" height="1920"></canvas>
       </div>
@@ -440,6 +455,56 @@
 
       animId = requestAnimationFrame(tick);
     }
+
+    const storyTemplates = {
+      town: [
+        [
+          { text: 'In this town, nobody goes outside after 9 PM...', duration: 3 },
+          { text: 'Because every streetlamp turns bright red for 60 seconds.', duration: 3 },
+          { text: 'One night, Leo forgot his keys and looked up at the light.', duration: 3 },
+          { text: 'That is when he realized the town was never empty.', duration: 3 }
+        ],
+        [
+          { text: 'In this town, every house has the exact same front door...', duration: 3 },
+          { text: 'Except for one tiny blue door at the end of Oak Street.', duration: 3 },
+          { text: 'Whoever knocks on it gets one wish—but loses a memory.', duration: 3 },
+          { text: 'Would you knock? Comment below!', duration: 3 }
+        ]
+      ],
+      bloxy: [
+        [
+          { text: 'In Bloxy Town, the richest player gave away 1,000,000 coins...', duration: 3 },
+          { text: 'But only to the person who survived 24 hours in the secret base.', duration: 3 },
+          { text: 'Everyone quit in 5 minutes—except one noob with a wooden sword.', duration: 3 },
+          { text: 'He found the hidden button nobody else noticed!', duration: 3 }
+        ],
+        [
+          { text: 'In Bloxy Town, a secret portal opened behind the pizza shop...', duration: 3 },
+          { text: 'Anyone who walked in came out with a glowing golden crown.', duration: 3 },
+          { text: 'Wait until you see what was actually inside that portal.', duration: 3 },
+          { text: 'Like and subscribe for Part 2!', duration: 3 }
+        ]
+      ],
+      fact: [
+        [
+          { text: 'Wait—did you know octopuses have THREE hearts?', duration: 3 },
+          { text: 'Two pump blood to the gills, and one pumps it to the body.', duration: 3 },
+          { text: 'Even crazier: that third heart actually stops when they swim!', duration: 3 },
+          { text: 'Follow for more mind-blowing facts!', duration: 3 }
+        ]
+      ]
+    };
+
+    const storyStyle = document.getElementById('storyStyle');
+    const generateBtn = document.getElementById('generateBtn');
+
+    generateBtn.addEventListener('click', () => {
+      const list = storyTemplates[storyStyle.value] || storyTemplates.town;
+      const pick = list[Math.floor(Math.random() * list.length)];
+      scenes = pick.map((s) => ({ ...s }));
+      renderScenesEditor();
+      playShort();
+    });
 
     addSceneBtn.addEventListener('click', () => {
       scenes.push({ text: 'New scene caption...', duration: 3 });
